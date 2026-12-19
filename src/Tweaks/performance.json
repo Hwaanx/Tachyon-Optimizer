@@ -1,0 +1,328 @@
+[
+  {
+    "id": "PowerPlan",
+    "category": "Performance",
+    "title": "Ultimate Performance Power Plan",
+    "description": "Creates or activates Ultimate Performance on desktops to reduce CPU clock-ramp latency. Supports English and Turkish Windows. Skipped by default on laptops.",
+    "badge": "DESKTOP: REC",
+    "defaultRule": "notLaptop",
+    "presets": ["gaming"],
+    "actions": [
+      {
+        "type": "powercfg",
+        "operation": "set_ultimate_plan",
+        "matchPattern": "Ultimate Performance|Nihai Performans",
+        "templateGuid": "e9a42b02-d5df-448d-aa00-03f14749eb61"
+      }
+    ]
+  },
+  {
+    "id": "CoreUnpark",
+    "category": "Performance",
+    "title": "CPU Core Unparking",
+    "description": "Sets minimum and maximum unparked cores to 100% (ValueMin/ValueMax = 0). Helpful on desktops; increases idle power on laptops.",
+    "badge": "GAMING",
+    "defaultRule": "notLaptop",
+    "presets": ["gaming"],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerSettings\\54533251-82be-4824-96c1-47b60b740d00\\0cc5b647-c1df-4637-891a-dec35c318583",
+        "name": "ValueMax",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerSettings\\54533251-82be-4824-96c1-47b60b740d00\\0cc5b647-c1df-4637-891a-dec35c318583",
+        "name": "ValueMin",
+        "value": 0,
+        "valueType": "DWord"
+      }
+    ]
+  },
+  {
+    "id": "PowerThrottling",
+    "category": "Performance",
+    "title": "Disable Power Throttling",
+    "description": "Stops Windows from aggressively throttling background apps like Discord, OBS, or audio tools.",
+    "badge": "RECOMMENDED",
+    "defaultRule": "notLaptop",
+    "presets": ["gaming"],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Power\\PowerThrottling",
+        "name": "PowerThrottlingOff",
+        "value": 1,
+        "valueType": "DWord"
+      }
+    ]
+  },
+  {
+    "id": "SysResp",
+    "category": "Performance",
+    "title": "Multimedia System Responsiveness (10)",
+    "description": "Reduces background CPU reservation from 20% to 10% for snappier foreground game and app scheduling.",
+    "badge": "SAFE",
+    "defaultRule": "always",
+    "presets": ["gaming", "minimal"],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
+        "name": "SystemResponsiveness",
+        "value": 10,
+        "valueType": "DWord"
+      }
+    ]
+  },
+  {
+    "id": "GameDVR",
+    "category": "Performance",
+    "title": "Disable GameDVR & Background Capture",
+    "description": "Turns off Xbox Game Bar background recording to reduce GPU and CPU frame-time overhead.",
+    "badge": "GAMING",
+    "defaultRule": "always",
+    "presets": ["gaming", "minimal"],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR",
+        "name": "AllowGameDVR",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\System\\GameConfigStore",
+        "name": "GameDVR_Enabled",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+        "name": "AppCaptureEnabled",
+        "value": 0,
+        "valueType": "DWord"
+      }
+    ]
+  },
+  {
+    "id": "FSEFlags",
+    "category": "Performance",
+    "title": "Legacy Fullscreen Optimizations Flags",
+    "description": "Applies DXGI/FSE behavior flags for older DX9 and DX11 games.",
+    "badge": "OPTIONAL",
+    "defaultRule": "never",
+    "presets": [],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKCU:\\System\\GameConfigStore",
+        "name": "GameDVR_FSEBehaviorMode",
+        "value": 2,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\System\\GameConfigStore",
+        "name": "GameDVR_FSEBehavior",
+        "value": 2,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\System\\GameConfigStore",
+        "name": "GameDVR_HonorUserFSEBehaviorMode",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\System\\GameConfigStore",
+        "name": "GameDVR_DXGIHonorFSEWindowsCompatible",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\System\\GameConfigStore",
+        "name": "GameDVR_EFSEFeatureFlags",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\System\\GameConfigStore",
+        "name": "GameDVR_DSEBehavior",
+        "value": 2,
+        "valueType": "DWord"
+      }
+    ]
+  },
+  {
+    "id": "HAGS",
+    "category": "Performance",
+    "title": "Enable Hardware-Accelerated GPU Scheduling (HAGS)",
+    "description": "Allows modern NVIDIA/AMD/Intel GPUs to manage VRAM scheduling directly. Restart required.",
+    "badge": "GPU",
+    "defaultRule": { "gpuVendorIn": ["NVIDIA", "AMD"] },
+    "presets": ["gaming"],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
+        "name": "HwSchMode",
+        "value": 2,
+        "valueType": "DWord"
+      }
+    ]
+  },
+  {
+    "id": "FsutilTweaks",
+    "category": "Performance",
+    "title": "NTFS Overhead Reduction (fsutil)",
+    "description": "Disables paging file encryption and NTFS Last Access timestamp updates.",
+    "badge": "SAFE",
+    "defaultRule": "always",
+    "presets": ["gaming"],
+    "actions": [
+      {
+        "type": "fsutil",
+        "setting": "encryptpagingfile",
+        "value": 0
+      },
+      {
+        "type": "fsutil",
+        "setting": "disablelastaccess",
+        "value": 1
+      }
+    ]
+  },
+  {
+    "id": "ClearTimer",
+    "category": "Performance",
+    "title": "Clean bcdedit Timer Overrides",
+    "description": "Removes forced useplatformclock, useplatformtick, and disabledynamictick overrides so Windows uses optimal timers.",
+    "badge": "SAFE",
+    "defaultRule": "always",
+    "presets": ["gaming"],
+    "actions": [
+      {
+        "type": "bcdedit_delete",
+        "element": "useplatformclock"
+      },
+      {
+        "type": "bcdedit_delete",
+        "element": "useplatformtick"
+      },
+      {
+        "type": "bcdedit_delete",
+        "element": "disabledynamictick"
+      }
+    ]
+  },
+  {
+    "id": "SysMain",
+    "category": "Performance",
+    "title": "Disable SysMain / Prefetch / Superfetch",
+    "description": "Recommended only on SSD/NVMe systems with more than 8 GB RAM. Kept enabled on HDDs and low-RAM rigs.",
+    "badge": "SSD+RAM",
+    "defaultRule": "ssdAndHighRam",
+    "presets": ["gaming"],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management\\PrefetchParameters",
+        "name": "EnablePrefetcher",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management\\PrefetchParameters",
+        "name": "EnableSuperfetch",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management\\PrefetchParameters",
+        "name": "EnableBoottrace",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "service",
+        "name": "SysMain",
+        "startType": 4
+      }
+    ]
+  },
+  {
+    "id": "Hibernate",
+    "category": "Performance",
+    "title": "Disable Hibernation (Free SSD Space)",
+    "description": "Deletes hiberfil.sys to free several GB and prevents Fast Startup quirks. Skipped by default on laptops.",
+    "badge": "DESKTOP: REC",
+    "defaultRule": "notLaptop",
+    "presets": [],
+    "actions": [
+      {
+        "type": "powercfg",
+        "operation": "hibernate",
+        "value": "off"
+      }
+    ]
+  },
+  {
+    "id": "VBS",
+    "category": "Performance",
+    "title": "Disable VBS & Hypervisor (Advanced)",
+    "description": "Can improve CPU-bound gaming FPS and 1% lows, but lowers OS security and breaks WSL2, Docker, and Hyper-V.",
+    "badge": "ADVANCED",
+    "defaultRule": "never",
+    "presets": [],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\DeviceGuard",
+        "name": "EnableVirtualizationBasedSecurity",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "bcdedit_set",
+        "element": "hypervisorlaunchtype",
+        "value": "off"
+      }
+    ]
+  },
+  {
+    "id": "GameMode",
+    "category": "Performance",
+    "title": "Enable Windows Game Mode",
+    "description": "Prioritizes active games and pauses Windows Update restarts while playing.",
+    "badge": "RECOMMENDED",
+    "defaultRule": "always",
+    "presets": ["gaming"],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKCU:\\SOFTWARE\\Microsoft\\GameBar",
+        "name": "AutoGameModeEnabled",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\SOFTWARE\\Microsoft\\GameBar",
+        "name": "AllowAutoGameMode",
+        "value": 1,
+        "valueType": "DWord"
+      }
+    ]
+  }
+]

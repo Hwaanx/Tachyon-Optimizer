@@ -1,0 +1,147 @@
+[
+  {
+    "id": "MenuSpeed",
+    "category": "UI",
+    "title": "Instant Menu Show Delay (0ms) & Snappy Timeouts",
+    "description": "Removes menu open delay and trims app-kill wait timeouts without enabling AutoEndTasks.",
+    "badge": "SAFE",
+    "defaultRule": "always",
+    "presets": ["gaming", "minimal"],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKCU:\\Control Panel\\Desktop",
+        "name": "MenuShowDelay",
+        "value": "0",
+        "valueType": "String"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\Control Panel\\Desktop",
+        "name": "WaitToKillAppTimeout",
+        "value": "3000",
+        "valueType": "String"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\Control Panel\\Desktop",
+        "name": "LowLevelHooksTimeout",
+        "value": "3000",
+        "valueType": "String"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\Control Panel\\Desktop",
+        "name": "HungAppTimeout",
+        "value": "3000",
+        "valueType": "String"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\Control Panel\\Desktop",
+        "name": "MouseWheelRouting",
+        "value": 0,
+        "valueType": "DWord"
+      }
+    ]
+  },
+  {
+    "id": "AccessibilityKeys",
+    "category": "UI",
+    "title": "Disable Sticky, Filter & Toggle Keys Popups",
+    "description": "Prevents accidental Shift or Caps Lock popups from minimizing your game.",
+    "badge": "GAMING",
+    "defaultRule": "always",
+    "presets": ["gaming", "minimal"],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKCU:\\Control Panel\\Accessibility\\HighContrast",
+        "name": "Flags",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\Control Panel\\Accessibility\\Keyboard Response",
+        "name": "Flags",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\Control Panel\\Accessibility\\StickyKeys",
+        "name": "Flags",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\Control Panel\\Accessibility\\ToggleKeys",
+        "name": "Flags",
+        "value": 0,
+        "valueType": "DWord"
+      }
+    ]
+  },
+  {
+    "id": "ExplorerQoL",
+    "category": "UI",
+    "title": "Explorer Quality-of-Life Tweaks",
+    "description": "Shows file extensions, disables Aero Shake, hides Recent/Frequent clutter, and sets JPEGImportQuality=100.",
+    "badge": "SAFE",
+    "defaultRule": "always",
+    "presets": ["gaming"],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "HideFileExt",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "DisallowShaking",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+        "name": "Start_TrackProgs",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+        "name": "ShowFrequent",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+        "name": "ShowRecent",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+        "name": "NoInternetOpenWith",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\Control Panel\\Desktop",
+        "name": "JPEGImportQuality",
+        "value": 100,
+        "valueType": "DWord"
+      }
+    ]
+  }
+]

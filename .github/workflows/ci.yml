@@ -1,0 +1,26 @@
+name: CI Gatekeeper
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build bundled dist/TachyonOptimizer.ps1 & validate AST syntax
+        shell: powershell
+        run: .\build.ps1
+
+      - name: Run Pester tests (syntax, JSON schema, safety rules, PII anonymizer)
+        shell: powershell
+        run: |
+          $res = Invoke-Pester -Script .\tests\Tachyon.Tests.ps1 -PassThru
+          if ($res.FailedCount -gt 0) {
+            throw "Pester tests failed: $($res.FailedCount) failure(s)."
+          }

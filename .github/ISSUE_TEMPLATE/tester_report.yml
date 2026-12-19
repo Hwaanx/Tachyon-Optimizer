@@ -1,0 +1,37 @@
+name: Community Tester Report
+description: Submit an anonymized Tester Lab Dry-Run or Round-Trip verification report
+title: "[Tester Report]: "
+labels: ["tester-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use **Tester Lab -> Export & Copy Report** inside Tachyon Optimizer to generate an anonymized report.
+        Personal details (usernames, hostnames, serials, SIDs, MAC addresses) are automatically stripped.
+
+  - type: dropdown
+    id: os_type
+    attributes:
+      label: Windows Version
+      options:
+        - Windows 11
+        - Windows 10
+    validations:
+      required: true
+
+  - type: textarea
+    id: report
+    attributes:
+      label: Anonymized Markdown Report
+      description: Paste the Markdown copied from Tester Lab.
+      render: markdown
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional Observations / Benchmarks
+      description: Any quirks, non-English Windows language notes, or before/after measurements.
+    validations:
+      required: false

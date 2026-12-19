@@ -1,0 +1,66 @@
+name: Tweak Submission
+description: Propose a new declarative tweak for src/Tweaks/*.json
+title: "[Tweak]: "
+labels: ["tweak-proposal"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for contributing to **Tachyon Optimizer**! Please explain what this tweak does, provide evidence, and note any risks so maintainers can review it quickly.
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - Performance
+        - Privacy
+        - UI
+        - Network
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What does this tweak do?
+      description: Plain-English explanation of the Windows setting(s) modified.
+    validations:
+      required: true
+
+  - type: textarea
+    id: json
+    attributes:
+      label: Proposed JSON Entry
+      description: Paste the declarative entry for src/Tweaks/<category>.json.
+      render: json
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence / Benchmarks / Official Docs
+      description: Link to Microsoft documentation, reproducible frame-time/latency measurements, or clear rationale.
+    validations:
+      required: true
+
+  - type: textarea
+    id: risks
+    attributes:
+      label: Risks & Hardware Caveats
+      description: Does this affect laptops, HDDs, low-RAM systems, anti-cheat, WSL2, or specific Windows builds?
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Safety Checklist
+      options:
+        - label: Uses only declarative actions supported by Backup.ps1 (registry, registry_class_enum, service, powercfg, fsutil, bcdedit_delete, bcdedit_set).
+          required: true
+        - label: Does NOT enable AutoEndTasks, DefaultTTL=128, or forced useplatformtick/disabledynamictick.
+          required: true
+        - label: Tested with the built-in Tester Lab Round-Trip Test (`[REVERT OK]`).
+          required: false

@@ -1,0 +1,47 @@
+[
+  {
+    "id": "AdapterPower",
+    "category": "Network",
+    "title": "Disable Network Adapter Power Saving",
+    "description": "Turns off Green Ethernet, GigaLite, PowerSavingMode, and Wake-on-LAN properties without disconnecting your adapter.",
+    "badge": "NO DISCONNECT",
+    "defaultRule": "always",
+    "presets": ["gaming"],
+    "actions": [
+      {
+        "type": "registry_class_enum",
+        "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e972-e325-11ce-bfc1-08002be10318}",
+        "names": [
+          "*WakeOnMagicPacket",
+          "*WakeOnPattern",
+          "EnableGreenEthernet",
+          "GigaLite",
+          "PowerSavingMode"
+        ],
+        "value": "0",
+        "valueType": "String"
+      }
+    ]
+  },
+  {
+    "id": "AdapterLSO",
+    "category": "Network",
+    "title": "Disable Large Send Offload (LSOv2)",
+    "description": "Can reduce micro-spikes on some Realtek or budget NICs. Optional on high-end Intel adapters.",
+    "badge": "OPTIONAL",
+    "defaultRule": "never",
+    "presets": [],
+    "actions": [
+      {
+        "type": "registry_class_enum",
+        "path": "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e972-e325-11ce-bfc1-08002be10318}",
+        "names": [
+          "*LsoV2IPv4",
+          "*LsoV2IPv6"
+        ],
+        "value": "0",
+        "valueType": "String"
+      }
+    ]
+  }
+]

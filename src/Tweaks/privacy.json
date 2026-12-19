@@ -1,0 +1,307 @@
+[
+  {
+    "id": "Telemetry",
+    "category": "Privacy",
+    "title": "Minimize Telemetry & Feedback",
+    "description": "Sets AllowTelemetry=0, disables feedback notifications, Windows Error Reporting, and activity feed uploads.",
+    "badge": "RECOMMENDED",
+    "defaultRule": "always",
+    "presets": ["gaming", "minimal"],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection",
+        "name": "AllowTelemetry",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection",
+        "name": "DoNotShowFeedbackNotifications",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows\\Windows Error Reporting",
+        "name": "Disabled",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+        "name": "EnableActivityFeed",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+        "name": "PublishUserActivities",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+        "name": "UploadUserActivities",
+        "value": 0,
+        "valueType": "DWord"
+      }
+    ]
+  },
+  {
+    "id": "AdsSpotlight",
+    "category": "Privacy",
+    "title": "Disable Ads, Spotlight & Consumer Features",
+    "description": "Stops Advertising ID, Bluetooth advertising, Windows Spotlight, SoftLanding tips, and Lock Screen camera.",
+    "badge": "SAFE",
+    "defaultRule": "always",
+    "presets": ["gaming"],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKCU:\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo",
+        "name": "Enabled",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Microsoft\\PolicyManager\\current\\device\\Bluetooth",
+        "name": "AllowAdvertising",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+        "name": "DisableWindowsSpotlightFeatures",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+        "name": "DisableWindowsConsumerFeatures",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+        "name": "DisableSoftLanding",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "RotatingLockScreenEnabled",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+        "name": "RotatingLockScreenOverlayEnabled",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Personalization",
+        "name": "NoLockScreenCamera",
+        "value": 1,
+        "valueType": "DWord"
+      }
+    ]
+  },
+  {
+    "id": "WebSearch",
+    "category": "Privacy",
+    "title": "Disable Bing Web Search & Cortana",
+    "description": "Makes Start Menu search instant and local-only by turning off Bing and cloud search suggestions.",
+    "badge": "HIGH IMPACT",
+    "defaultRule": "always",
+    "presets": ["gaming", "minimal"],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+        "name": "ConnectedSearchUseWeb",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+        "name": "DisableWebSearch",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+        "name": "AllowCloudSearch",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+        "name": "AllowCortana",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer",
+        "name": "DisableSearchBoxSuggestions",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+        "name": "BingSearchEnabled",
+        "value": 0,
+        "valueType": "DWord"
+      }
+    ]
+  },
+  {
+    "id": "BgApps",
+    "category": "Privacy",
+    "title": "Restrict Background Store Apps",
+    "description": "Prevents unused Microsoft Store apps from waking up and consuming RAM/CPU in the background.",
+    "badge": "SAFE",
+    "defaultRule": "always",
+    "presets": ["gaming"],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppPrivacy",
+        "name": "LetAppsRunInBackground",
+        "value": 2,
+        "valueType": "DWord"
+      }
+    ]
+  },
+  {
+    "id": "DeliveryOpt",
+    "category": "Privacy",
+    "title": "Disable Delivery Optimization P2P Uploads",
+    "description": "Stops Windows Update from uploading update files to other PCs over your internet connection.",
+    "badge": "SAFE",
+    "defaultRule": "always",
+    "presets": ["gaming", "minimal"],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization",
+        "name": "DODownloadMode",
+        "value": 0,
+        "valueType": "DWord"
+      }
+    ]
+  },
+  {
+    "id": "ExcludeWUDrivers",
+    "category": "Privacy",
+    "title": "Block Windows Update Driver Overwrites",
+    "description": "Prevents Windows Update from silently replacing your GPU or chipset drivers with older versions.",
+    "badge": "HIGH IMPACT",
+    "defaultRule": "always",
+    "presets": ["gaming", "minimal"],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows",
+        "name": "ExcludeWUDriversInQualityUpdate",
+        "value": 1,
+        "valueType": "DWord"
+      }
+    ]
+  },
+  {
+    "id": "LocationInk",
+    "category": "Privacy",
+    "title": "Disable Location & Input Personalization",
+    "description": "Turns off Windows location scripting, handwriting data sharing, and implicit text/ink collection.",
+    "badge": "SAFE",
+    "defaultRule": "always",
+    "presets": [],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\LocationAndSensors",
+        "name": "DisableWindowsLocationProvider",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\LocationAndSensors",
+        "name": "DisableLocationScripting",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\InputPersonalization",
+        "name": "RestrictImplicitTextCollection",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\InputPersonalization",
+        "name": "RestrictImplicitInkCollection",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\InputPersonalization",
+        "name": "AllowInputPersonalization",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\TabletPC",
+        "name": "PreventHandwritingDataSharing",
+        "value": 1,
+        "valueType": "DWord"
+      }
+    ]
+  },
+  {
+    "id": "OneDrive",
+    "category": "Privacy",
+    "title": "Disable OneDrive Background Sync",
+    "description": "Stops OneDrive file sync and location access via policy. Leave unchecked if you use OneDrive.",
+    "badge": "OPTIONAL",
+    "defaultRule": "never",
+    "presets": [],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\OneDrive",
+        "name": "DisableFileSyncNGSC",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\OneDrive",
+        "name": "DisableLocation",
+        "value": 1,
+        "valueType": "DWord"
+      }
+    ]
+  }
+]
