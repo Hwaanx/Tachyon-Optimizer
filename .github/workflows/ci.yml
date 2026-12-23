@@ -25,9 +25,11 @@ jobs:
         run: |
           .\build.ps1
           $hash = ((Get-Content -LiteralPath .\dist\TachyonOptimizer.ps1.sha256 -Raw) -split '\s+')[0].Trim()
-          $count = (Get-ChildItem -LiteralPath .\src\Tweaks -Filter "*.json" -File | ForEach-Object {
-            Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
-          }).Count
+          $count = 0
+          foreach ($jf in (Get-ChildItem -LiteralPath .\src\Tweaks -Filter "*.json" -File)) {
+            $items = Get-Content -LiteralPath $jf.FullName -Raw | ConvertFrom-Json
+            foreach ($item in $items) { $count++ }
+          }
           Add-Content -Path $env:GITHUB_OUTPUT -Value "sha256=$hash"
           Add-Content -Path $env:GITHUB_OUTPUT -Value "tweak_count=$count"
 
