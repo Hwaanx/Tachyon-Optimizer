@@ -35,7 +35,11 @@ jobs:
         id: test
         shell: powershell
         run: |
-          $res = Invoke-Pester -Script .\tests\ValidateAllTweaksAndScripts.Tests.ps1 -PassThru
+          $config = New-PesterConfiguration
+          $config.Run.Path = '.\tests\ValidateAllTweaksAndScripts.Tests.ps1'
+          $config.Run.PassThru = $true
+          $config.Output.Verbosity = 'Detailed'
+          $res = Invoke-Pester -Configuration $config
           Add-Content -Path $env:GITHUB_OUTPUT -Value "passed=$($res.PassedCount)"
           Add-Content -Path $env:GITHUB_OUTPUT -Value "failed=$($res.FailedCount)"
           if ($res.FailedCount -gt 0) {

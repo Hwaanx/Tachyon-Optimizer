@@ -44,8 +44,16 @@ if ($expectedHash -ne $actualHash) {
 }
 Write-Host "[OK] SHA-256 verified: $actualHash" -ForegroundColor Green
 
-# 3. Run Pester suite
-$pesterResult = Invoke-Pester -Script (Join-Path $Root "tests\ValidateAllTweaksAndScripts.Tests.ps1") -PassThru
+# 3. Run Pester suite (supports Pester 5.x and legacy 3.x/4.x)
+$testPath = Join-Path $Root "tests\ValidateAllTweaksAndScripts.Tests.ps1"
+if (Get-Command -Name New-PesterConfiguration -ErrorAction SilentlyContinue) {
+    $cfg = New-PesterConfiguration
+    $cfg.Run.Path = $testPath
+    $cfg.Run.PassThru = $true
+    $pesterResult = Invoke-Pester -Configuration $cfg
+} else {
+    $pesterResult = Invoke-Pester -Script $testPath -PassThru
+}
 if ($pesterResult.FailedCount -gt 0) {
     throw "Release aborted: $($pesterResult.FailedCount) Pester test(s) failed."
 }
