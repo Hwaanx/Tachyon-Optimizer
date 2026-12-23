@@ -22,6 +22,7 @@
     "title": "CPU Core Unparking",
     "description": "Sets minimum and maximum unparked cores to 100% (ValueMin/ValueMax = 0). Helpful on desktops; increases idle power on laptops.",
     "badge": "GAMING",
+    "requiresRestart": true,
     "defaultRule": "notLaptop",
     "presets": ["gaming"],
     "actions": [
@@ -168,6 +169,7 @@
     "title": "Enable Hardware-Accelerated GPU Scheduling (HAGS)",
     "description": "Allows modern NVIDIA/AMD/Intel GPUs to manage VRAM scheduling directly. Restart required.",
     "badge": "GPU",
+    "requiresRestart": true,
     "defaultRule": { "gpuVendorIn": ["NVIDIA", "AMD"] },
     "presets": ["gaming"],
     "actions": [
@@ -207,6 +209,7 @@
     "title": "Clean bcdedit Timer Overrides",
     "description": "Removes forced useplatformclock, useplatformtick, and disabledynamictick overrides so Windows uses optimal timers.",
     "badge": "SAFE",
+    "requiresRestart": true,
     "defaultRule": "always",
     "presets": ["gaming"],
     "actions": [
@@ -230,6 +233,7 @@
     "title": "Disable SysMain / Prefetch / Superfetch",
     "description": "Recommended only on SSD/NVMe systems with more than 8 GB RAM. Kept enabled on HDDs and low-RAM rigs.",
     "badge": "SSD+RAM",
+    "requiresRestart": true,
     "defaultRule": "ssdAndHighRam",
     "presets": ["gaming"],
     "actions": [
@@ -283,6 +287,7 @@
     "title": "Disable VBS & Hypervisor (Advanced)",
     "description": "Can improve CPU-bound gaming FPS and 1% lows, but lowers OS security and breaks WSL2, Docker, and Hyper-V.",
     "badge": "ADVANCED",
+    "requiresRestart": true,
     "defaultRule": "never",
     "presets": [],
     "actions": [

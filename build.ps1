@@ -21,19 +21,42 @@ $TweaksDir = Join-Path $SrcDir "Tweaks"
 $DistDir   = Join-Path $Root "dist"
 $OutFile   = Join-Path $DistDir "TachyonOptimizer.ps1"
 
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+function Read-Utf8NoBom {
+    param([Parameter(Mandatory = $true)][string]$Path)
+    $text = [System.IO.File]::ReadAllText($Path, $Utf8NoBom)
+    if ($text.Length -gt 0 -and $text[0] -eq [char]0xFEFF) {
+        $text = $text.TrimStart([char]0xFEFF)
+    }
+    return $text
+}
+
+function Write-Utf8NoBom {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+        [Parameter(Mandatory = $true)][string]$Content
+    )
+    if ($Content.Length -gt 0 -and $Content[0] -eq [char]0xFEFF) {
+        $Content = $Content.TrimStart([char]0xFEFF)
+    }
+    [System.IO.File]::WriteAllText($Path, $Content, $Utf8NoBom)
+}
+
 if (-not (Test-Path -LiteralPath $DistDir)) {
     New-Item -ItemType Directory -Path $DistDir -Force | Out-Null
 }
 
 # 1. Validate AST syntax of all source .ps1 files first
 $moduleOrder = @(
-    "Core\Admin.ps1",
-    "Core\HardwareProfile.ps1",
-    "Core\Backup.ps1",
-    "Core\TweakEngine.ps1",
-    "Tester\TesterModule.ps1",
-    "UI\SplashScreen.ps1",
-    "UI\MainWindow.ps1"
+    "Core\GetAdminPermissions.ps1",
+    "Core\DetectSystemHardware.ps1",
+    "Core\BackupAndRevertManager.ps1",
+    "Core\RunAndVerifyTweaks.ps1",
+    "Core\SystemToolsAndApps.ps1",
+    "Tester\TesterLabTools.ps1",
+    "UI\StartupSplashAnimation.ps1",
+    "UI\MainAppWindow.ps1"
 )
 
 foreach ($rel in $moduleOrder) {
@@ -41,9 +64,10 @@ foreach ($rel in $moduleOrder) {
     if (-not (Test-Path -LiteralPath $full)) {
         throw "Missing required module: $full"
     }
+    $rawSrc = Read-Utf8NoBom -Path $full
     $tokens = $null
     $errors = $null
-    [void][System.Management.Automation.Language.Parser]::ParseFile($full, [ref]$tokens, [ref]$errors)
+    [void][System.Management.Automation.Language.Parser]::ParseInput($rawSrc, $full, [ref]$tokens, [ref]$errors)
     if ($errors -and $errors.Count -gt 0) {
         $msg = ($errors | ForEach-Object { "Line $($_.Extent.StartLineNumber): $($_.Message)" }) -join "`n"
         throw "Syntax error in $rel`:`n$msg"
@@ -51,15 +75,15 @@ foreach ($rel in $moduleOrder) {
 }
 
 # 2. Load & merge all tweak JSON files into one JSON array
-$jsonOrder = @("performance.json", "privacy.json", "ui.json", "network.json")
+$jsonOrder = @("PerformanceTweaks.json", "PrivacyTweaks.json", "UIAndExplorerTweaks.json", "NetworkAndDNSTweaks.json")
 $jsonFiles = Get-ChildItem -LiteralPath $TweaksDir -Filter "*.json" -File | Sort-Object {
-    $idx = $jsonOrder.IndexOf($_.Name.ToLowerInvariant())
+    $idx = $jsonOrder.IndexOf($_.Name)
     if ($idx -ge 0) { $idx } else { 99 }
 }, Name
 
 $allTweaks = New-Object System.Collections.ArrayList
 foreach ($jf in $jsonFiles) {
-    $raw = Get-Content -LiteralPath $jf.FullName -Raw -Encoding UTF8
+    $raw = Read-Utf8NoBom -Path $jf.FullName
     $parsed = $raw | ConvertFrom-Json
     foreach ($item in @($parsed)) {
         [void]$allTweaks.Add($item)
@@ -70,7 +94,7 @@ if ($mergedJson -match "(?m)^'@") {
     throw "Merged tweak JSON contains a line starting with here-string terminator '@"
 }
 
-# 3. Assemble self-contained bundle
+# 3. Assemble self-contained bundle (single #Requires, header comment, param() first)
 $sb = New-Object System.Text.StringBuilder
 $buildDate = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
 
@@ -87,9 +111,9 @@ $buildDate = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
 .PARAMETER NoSplash
     Skips the Tachyon warp loading animation.
 #>
-
 param(
-    [switch]`$NoSplash
+    [switch]`$NoSplash,
+    [switch]`$ShowConsole
 )
 
 `$ErrorActionPreference = "Stop"
@@ -105,14 +129,15 @@ $mergedJson
 
 foreach ($rel in $moduleOrder) {
     $full = Join-Path $SrcDir $rel
-    $content = Get-Content -LiteralPath $full -Raw -Encoding UTF8
-    # Strip per-file #Requires so only the top-level bundle header declares it
-    $content = [regex]::Replace($content, '(?m)^#Requires[^\r\n]*\r?\n', '')
+    $content = Read-Utf8NoBom -Path $full
+    # Strip any #Requires lines so only line 1 of the bundle declares it
+    $content = [regex]::Replace($content, '(?m)^\s*#Requires[^\r\n]*\r?\n?', '')
+    $content = $content.TrimStart([char]0xFEFF).Trim()
     [void]$sb.AppendLine("")
     [void]$sb.AppendLine("# ============================================================================")
     [void]$sb.AppendLine("# MODULE: src/$($rel.Replace('\','/'))")
     [void]$sb.AppendLine("# ============================================================================")
-    [void]$sb.AppendLine($content.TrimEnd())
+    [void]$sb.AppendLine($content)
 }
 
 [void]$sb.AppendLine(@"
@@ -129,22 +154,44 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, Sys
 Initialize-TachyonPaths
 
 `$script:BackupState = Load-BackupState
-`$tachyonProfile = Show-TachyonSplash -NoSplash:`$NoSplash -Version "v$Version"
+`$tachyonUiPrefs = Get-TachyonUiPrefs
+if (`$tachyonUiPrefs -and `$tachyonUiPrefs.SkipSplash) {
+    `$NoSplash = `$true
+}
 `$tachyonTweaks  = Load-TachyonTweaks
 `$repoRootGuess  = if (`$PSCommandPath) { Split-Path -Path (Split-Path -Path `$PSCommandPath -Parent) -Parent } else { "" }
 
-Show-TachyonMainWindow -Profile `$tachyonProfile -Tweaks `$tachyonTweaks -Version "v$Version" -RepoRoot `$repoRootGuess
+Show-TachyonMainWindow -Tweaks `$tachyonTweaks -NoSplash:`$NoSplash -ShowConsole:`$ShowConsole -Version "v$Version" -RepoRoot `$repoRootGuess
 "@)
 
-Set-Content -LiteralPath $OutFile -Value $sb.ToString() -Encoding UTF8
+$bundleText = $sb.ToString().TrimStart([char]0xFEFF)
+Write-Utf8NoBom -Path $OutFile -Content $bundleText
 
-# 4. Validate AST syntax of the final bundled script
+# 4. Validate zero BOM, AST syntax, single #Requires, and top-level param block
+$outBytes = [System.IO.File]::ReadAllBytes($OutFile)
+if ($outBytes.Length -ge 3 -and $outBytes[0] -eq 0xEF -and $outBytes[1] -eq 0xBB -and $outBytes[2] -eq 0xBF) {
+    throw "Bundled dist/TachyonOptimizer.ps1 unexpectedly contains a UTF-8 BOM."
+}
+
 $outTokens = $null
 $outErrors = $null
-[void][System.Management.Automation.Language.Parser]::ParseFile($OutFile, [ref]$outTokens, [ref]$outErrors)
+$outAst = [System.Management.Automation.Language.Parser]::ParseFile($OutFile, [ref]$outTokens, [ref]$outErrors)
 if ($outErrors -and $outErrors.Count -gt 0) {
     $msg = ($outErrors | ForEach-Object { "Line $($_.Extent.StartLineNumber): $($_.Message)" }) -join "`n"
     throw "Syntax error in bundled dist/TachyonOptimizer.ps1:`n$msg"
 }
+if ($null -eq $outAst.ParamBlock) {
+    throw "Bundled dist/TachyonOptimizer.ps1 is missing a valid top-level param() block."
+}
+$requiresMatches = [regex]::Matches($bundleText, '(?im)^\s*#Requires\b')
+if ($requiresMatches.Count -ne 1) {
+    throw "Expected exactly 1 #Requires statement in dist/TachyonOptimizer.ps1, found $($requiresMatches.Count)."
+}
 
-Write-Host "[OK] Built $OutFile ($($allTweaks.Count) tweaks bundled, AST syntax valid)." -ForegroundColor Green
+# 5. Generate SHA-256 checksum file alongside dist/TachyonOptimizer.ps1
+$shaFile = "$OutFile.sha256"
+$hashHex = (Get-FileHash -LiteralPath $OutFile -Algorithm SHA256).Hash.ToLowerInvariant()
+Write-Utf8NoBom -Path $shaFile -Content "$hashHex  TachyonOptimizer.ps1`n"
+
+Write-Host "[OK] Built $OutFile ($($allTweaks.Count) tweaks bundled, UTF-8 no BOM, 1 #Requires, valid param() & AST)." -ForegroundColor Green
+Write-Host "[OK] SHA-256: $hashHex ($shaFile)" -ForegroundColor Cyan

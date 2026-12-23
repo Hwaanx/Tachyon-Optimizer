@@ -9,10 +9,10 @@ Tachyon Optimizer separates **all tweak definitions** (`src/Tweaks/*.json`) from
 ## Adding a New Tweak
 
 1. Pick the matching file in `src/Tweaks/`:
-   - `performance.json` — power plans, CPU/GPU scheduling, timers, storage
-   - `privacy.json` — telemetry, ads, search, Windows Update policies
-   - `ui.json` — Explorer, menus, accessibility popups
-   - `network.json` — adapter properties and latency settings
+   - `PerformanceTweaks.json` — power plans, CPU/GPU scheduling, timers, storage
+   - `PrivacyTweaks.json` — telemetry, ads, search, Windows Update policies
+   - `UIAndExplorerTweaks.json` — Explorer, menus, mouse input, accessibility popups
+   - `NetworkAndDNSTweaks.json` — adapter properties, throttling, and latency settings
 
 2. Add a JSON object following this schema:
 
@@ -71,7 +71,7 @@ Run these two commands in PowerShell 5.1+:
 
 ```powershell
 .\build.ps1
-Invoke-Pester -Script .\tests\Tachyon.Tests.ps1
+Invoke-Pester -Script .\tests\ValidateAllTweaksAndScripts.Tests.ps1
 ```
 
 Before submitting a tweak, please also test it in the built-in **Tester Lab**:

@@ -1,4 +1,3 @@
-#Requires -Version 5.1
 <#
 .SYNOPSIS
     Tachyon Optimizer v3.1 - Backup, Revert, and Verification Engine
@@ -10,17 +9,44 @@
 
 $script:TachyonDataDir = Join-Path $env:ProgramData "TachyonOptimizer"
 $script:BackupFile     = Join-Path $script:TachyonDataDir "backup_state.json"
+$script:SnapshotDir    = Join-Path $script:TachyonDataDir "snapshots"
 $script:LogFile        = Join-Path $script:TachyonDataDir "tachyon.log"
 
 function Initialize-TachyonPaths {
-    if (-not (Test-Path -LiteralPath $script:TachyonDataDir)) {
-        New-Item -ItemType Directory -Path $script:TachyonDataDir -Force | Out-Null
+    try {
+        if (-not (Test-Path -LiteralPath $script:TachyonDataDir -ErrorAction Stop)) {
+            New-Item -ItemType Directory -Path $script:TachyonDataDir -Force -ErrorAction Stop | Out-Null
+        }
+    } catch {}
+    try {
+        if (-not (Test-Path -LiteralPath $script:SnapshotDir -ErrorAction Stop)) {
+            New-Item -ItemType Directory -Path $script:SnapshotDir -Force -ErrorAction Stop | Out-Null
+        }
+    } catch {}
+}
+
+function Get-TachyonTweakHash {
+    param([Parameter(Mandatory = $true)] $Tweaks)
+    $parts = @($Tweaks | ForEach-Object {
+        $actStr = (@($_.actions) | ConvertTo-Json -Compress -Depth 6)
+        "$($_.id)|$actStr"
+    } | Sort-Object)
+    $joined = $parts -join "`n"
+    $bytes  = [System.Text.Encoding]::UTF8.GetBytes($joined)
+    $sha    = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        $hashBytes = $sha.ComputeHash($bytes)
+        return ([System.BitConverter]::ToString($hashBytes) -replace '-', '').Substring(0, 16).ToLowerInvariant()
+    } finally {
+        $sha.Dispose()
     }
 }
 
 function New-EmptyBackupState {
     return @{
-        SchemaVersion = 2
+        SchemaVersion = 3
+        AppVersion    = ""
+        TweakHash     = ""
         PowerPlanGuid = $null
         Hibernate     = $null
         Registry      = @{}
@@ -33,14 +59,25 @@ function New-EmptyBackupState {
 function Load-BackupState {
     param([string]$Path = $script:BackupFile)
     $state = New-EmptyBackupState
-    if (-not (Test-Path -LiteralPath $Path)) {
+    try {
+        if (-not (Test-Path -LiteralPath $Path -ErrorAction Stop)) {
+            return $state
+        }
+    } catch {
         return $state
     }
     try {
-        $raw = Get-Content -LiteralPath $Path -Raw -Encoding UTF8
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        $raw = [System.IO.File]::ReadAllText($Path, $utf8NoBom).TrimStart([char]0xFEFF)
         if ([string]::IsNullOrWhiteSpace($raw)) { return $state }
         $obj = $raw | ConvertFrom-Json
 
+        if ($obj.PSObject.Properties.Name -contains "AppVersion" -and $null -ne $obj.AppVersion) {
+            $state.AppVersion = [string]$obj.AppVersion
+        }
+        if ($obj.PSObject.Properties.Name -contains "TweakHash" -and $null -ne $obj.TweakHash) {
+            $state.TweakHash = [string]$obj.TweakHash
+        }
         if ($obj.PSObject.Properties.Name -contains "PowerPlanGuid") {
             $state.PowerPlanGuid = $obj.PowerPlanGuid
         }
@@ -89,13 +126,272 @@ if (-not $script:BackupState) {
     $script:BackupState = Load-BackupState
 }
 
+function ConvertTo-RegDWordInt32 {
+    param($Value)
+    $u = [uint32]([Convert]::ToInt64($Value) -band 0xFFFFFFFFL)
+    return [BitConverter]::ToInt32([BitConverter]::GetBytes($u), 0)
+}
+
 function Save-BackupState {
     param([string]$Path = $script:BackupFile)
     $parent = Split-Path -Path $Path -Parent
     if ($parent -and -not (Test-Path -LiteralPath $parent)) {
         New-Item -ItemType Directory -Path $parent -Force | Out-Null
     }
-    $script:BackupState | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $Path -Encoding UTF8
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    $json = $script:BackupState | ConvertTo-Json -Depth 6
+    $tmpPath = "$Path.tmp"
+    [System.IO.File]::WriteAllText($tmpPath, $json, $utf8NoBom)
+    Move-Item -LiteralPath $tmpPath -Destination $Path -Force
+}
+
+function Backup-AllTweaksBaseline {
+    param(
+        [Parameter(Mandatory = $true)] $Tweaks,
+        [string]$Path = $script:BackupFile,
+        [string]$AppVersion = "3.1",
+        [switch]$Force
+    )
+    $script:BackupState = Load-BackupState -Path $Path
+    $currentHash = Get-TachyonTweakHash -Tweaks $Tweaks
+    $beforeCount = Get-BackupItemCount
+
+    # Short-circuit if baseline already exists for this exact version & tweak set
+    if (-not $Force -and $beforeCount -gt 0 -and (Test-Path -LiteralPath $Path) -and
+        $script:BackupState.AppVersion -eq $AppVersion -and
+        $script:BackupState.TweakHash -eq $currentHash) {
+        return $beforeCount
+    }
+
+    foreach ($t in @($Tweaks)) {
+        foreach ($action in @($t.actions)) {
+            switch ([string]$action.type) {
+                "registry" {
+                    Backup-RegValue -Path ([string]$action.path) -Name ([string]$action.name)
+                }
+                "registry_class_enum" {
+                    $classPath = [string]$action.path
+                    if (Test-Path -LiteralPath $classPath) {
+                        Get-ChildItem -LiteralPath $classPath -ErrorAction SilentlyContinue | ForEach-Object {
+                            $subPath = $_.PSPath
+                            $regKey = Get-Item -LiteralPath $subPath -ErrorAction SilentlyContinue
+                            if ($regKey) {
+                                $existingNames = $regKey.GetValueNames()
+                                foreach ($prop in @($action.names)) {
+                                    if ($existingNames -contains $prop) {
+                                        Backup-RegValue -Path $subPath -Name $prop
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                "service" {
+                    Backup-ServiceStart -ServiceName ([string]$action.name)
+                }
+                "powercfg" {
+                    if ($action.operation -eq "set_ultimate_plan") {
+                        Backup-PowerPlan
+                    } elseif ($action.operation -eq "hibernate") {
+                        Backup-HibernateState
+                    }
+                }
+                "fsutil" {
+                    Backup-FsutilSetting -Setting ([string]$action.setting)
+                }
+                "bcdedit_delete" {
+                    Backup-BcdeditElement -Element ([string]$action.element)
+                }
+                "bcdedit_set" {
+                    Backup-BcdeditElement -Element ([string]$action.element)
+                }
+            }
+        }
+    }
+
+    $afterCount = Get-BackupItemCount
+    $metaChanged = ($script:BackupState.AppVersion -ne $AppVersion) -or ($script:BackupState.TweakHash -ne $currentHash)
+    if (-not (Test-Path -LiteralPath $Path) -or $afterCount -gt $beforeCount -or $metaChanged) {
+        $script:BackupState.AppVersion = $AppVersion
+        $script:BackupState.TweakHash  = $currentHash
+        Save-BackupState -Path $Path
+    }
+    return $afterCount
+}
+
+function Save-NamedBackupSnapshot {
+    param(
+        [Parameter(Mandatory = $true)] [string]$Name,
+        [string]$SourceBackupPath = $script:BackupFile,
+        [string]$SnapshotDirectory = $script:SnapshotDir,
+        $Tweaks = $null,
+        [string]$AppVersion = "3.1"
+    )
+    if (-not (Test-Path -LiteralPath $SnapshotDirectory)) {
+        New-Item -ItemType Directory -Path $SnapshotDirectory -Force | Out-Null
+    }
+    $safeName = ($Name -replace '[^a-zA-Z0-9_\-\s]', '').Trim()
+    if ([string]::IsNullOrWhiteSpace($safeName)) {
+        $safeName = "snapshot"
+    }
+    $safeSlug = ($safeName -replace '\s+', '-')
+    $stamp = (Get-Date).ToString("yyyyMMdd-HHmmss")
+    $destPath = Join-Path $SnapshotDirectory "$safeSlug-$stamp.json"
+
+    if ($Tweaks) {
+        [void](Backup-AllTweaksBaseline -Tweaks $Tweaks -Path $SourceBackupPath -AppVersion $AppVersion)
+    }
+
+    if (Test-Path -LiteralPath $SourceBackupPath) {
+        Copy-Item -LiteralPath $SourceBackupPath -Destination $destPath -Force
+    } else {
+        Save-BackupState -Path $destPath
+    }
+
+    return [PSCustomObject]@{
+        Name = $safeSlug
+        Path = $destPath
+        Date = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
+    }
+}
+
+function Get-NamedBackupSnapshots {
+    param([string]$SnapshotDirectory = $script:SnapshotDir)
+    try {
+        if (-not (Test-Path -LiteralPath $SnapshotDirectory -ErrorAction Stop)) { return @() }
+    } catch { return @() }
+
+    return @(Get-ChildItem -LiteralPath $SnapshotDirectory -Filter "*.json" -File -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending |
+        ForEach-Object {
+            [PSCustomObject]@{
+                FileName = $_.Name
+                Name     = [System.IO.Path]::GetFileNameWithoutExtension($_.Name)
+                Path     = $_.FullName
+                SizeKB   = [Math]::Round($_.Length / 1KB, 1)
+                Date     = $_.LastWriteTime.ToString("yyyy-MM-dd HH:mm")
+            }
+        })
+}
+
+function Restore-FromNamedSnapshot {
+    param(
+        [Parameter(Mandatory = $true)] [string]$SnapshotPath,
+        [string]$SnapshotDirectory = $script:SnapshotDir
+    )
+    $resolvedSnap = [System.IO.Path]::GetFullPath($SnapshotPath)
+    $resolvedDir  = [System.IO.Path]::GetFullPath($SnapshotDirectory)
+    if (-not $resolvedSnap.StartsWith($resolvedDir, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Invalid snapshot path (outside snapshots directory)."
+    }
+    if (-not (Test-Path -LiteralPath $resolvedSnap)) {
+        throw "Snapshot file not found: $resolvedSnap"
+    }
+    $rev = Restore-TachyonBackup -Path $resolvedSnap -All
+    $ver = Verify-RevertState -Path $resolvedSnap -All
+    return [PSCustomObject]@{
+        RevertedCount = $rev.RevertedCount
+        AllPassed     = $ver.AllPassed
+        PassedCount   = $ver.PassedCount
+        TotalChecks   = $ver.TotalChecks
+        FailedCount   = $ver.FailedCount
+        Errors        = $rev.Errors
+    }
+}
+
+$script:UiPrefsFile = Join-Path $script:TachyonDataDir "ui_prefs.json"
+
+function New-DefaultTachyonUiPrefs {
+    return [PSCustomObject]@{
+        SkipSplash          = $false
+        HideConsoleOnLaunch = $true
+        AutoCheckUpdates    = $true
+        HoldApplySeconds    = 3.0
+        AutoSnapshotOnApply = $false
+        ShowDiffBeforeApply = $true
+        AutoScanStoreApps   = $true
+    }
+}
+
+function Get-TachyonUiPrefs {
+    param([string]$Path = $script:UiPrefsFile)
+    $prefs = New-DefaultTachyonUiPrefs
+    try {
+        if (-not (Test-Path -LiteralPath $Path -ErrorAction Stop)) { return $prefs }
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        $raw = [System.IO.File]::ReadAllText($Path, $utf8NoBom).TrimStart([char]0xFEFF)
+        if ([string]::IsNullOrWhiteSpace($raw)) { return $prefs }
+        $obj = $raw | ConvertFrom-Json
+        if ($obj) {
+            $names = @($obj.PSObject.Properties.Name)
+            if ($names -contains "skipSplash")          { $prefs.SkipSplash          = [bool]$obj.skipSplash }
+            if ($names -contains "hideConsoleOnLaunch") { $prefs.HideConsoleOnLaunch = [bool]$obj.hideConsoleOnLaunch }
+            if ($names -contains "autoCheckUpdates")    { $prefs.AutoCheckUpdates    = [bool]$obj.autoCheckUpdates }
+            if ($names -contains "autoSnapshotOnApply") { $prefs.AutoSnapshotOnApply = [bool]$obj.autoSnapshotOnApply }
+            if ($names -contains "showDiffBeforeApply") { $prefs.ShowDiffBeforeApply = [bool]$obj.showDiffBeforeApply }
+            if ($names -contains "autoScanStoreApps")   { $prefs.AutoScanStoreApps   = [bool]$obj.autoScanStoreApps }
+            if ($names -contains "holdApplySeconds") {
+                $hv = [double]$obj.holdApplySeconds
+                if ($hv -le 0.0) { $prefs.HoldApplySeconds = 0.0 }
+                elseif ($hv -le 1.5) { $prefs.HoldApplySeconds = 1.5 }
+                else { $prefs.HoldApplySeconds = 3.0 }
+            }
+        }
+    } catch {}
+    return $prefs
+}
+
+function Save-TachyonUiPrefs {
+    param(
+        $Prefs = $null,
+        [Nullable[bool]]$SkipSplash = $null,
+        [Nullable[bool]]$HideConsoleOnLaunch = $null,
+        [Nullable[bool]]$AutoCheckUpdates = $null,
+        [Nullable[double]]$HoldApplySeconds = $null,
+        [Nullable[bool]]$AutoSnapshotOnApply = $null,
+        [Nullable[bool]]$ShowDiffBeforeApply = $null,
+        [Nullable[bool]]$AutoScanStoreApps = $null,
+        [string]$Path = $script:UiPrefsFile
+    )
+    try {
+        $target = if ($null -ne $Prefs) { $Prefs } else { Get-TachyonUiPrefs -Path $Path }
+        if ($null -ne $SkipSplash)          { $target.SkipSplash          = [bool]$SkipSplash }
+        if ($null -ne $HideConsoleOnLaunch) { $target.HideConsoleOnLaunch = [bool]$HideConsoleOnLaunch }
+        if ($null -ne $AutoCheckUpdates)    { $target.AutoCheckUpdates    = [bool]$AutoCheckUpdates }
+        if ($null -ne $AutoSnapshotOnApply) { $target.AutoSnapshotOnApply = [bool]$AutoSnapshotOnApply }
+        if ($null -ne $ShowDiffBeforeApply) { $target.ShowDiffBeforeApply = [bool]$ShowDiffBeforeApply }
+        if ($null -ne $AutoScanStoreApps)   { $target.AutoScanStoreApps   = [bool]$AutoScanStoreApps }
+        if ($null -ne $HoldApplySeconds) {
+            $hv = [double]$HoldApplySeconds
+            if ($hv -le 0.0) { $target.HoldApplySeconds = 0.0 }
+            elseif ($hv -le 1.5) { $target.HoldApplySeconds = 1.5 }
+            else { $target.HoldApplySeconds = 3.0 }
+        }
+        $parent = Split-Path -Path $Path -Parent
+        if ($parent -and -not (Test-Path -LiteralPath $parent)) {
+            New-Item -ItemType Directory -Path $parent -Force | Out-Null
+        }
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        $payload = [ordered]@{
+            skipSplash          = [bool]$target.SkipSplash
+            hideConsoleOnLaunch = [bool]$target.HideConsoleOnLaunch
+            autoCheckUpdates    = [bool]$target.AutoCheckUpdates
+            holdApplySeconds    = [double]$target.HoldApplySeconds
+            autoSnapshotOnApply = [bool]$target.AutoSnapshotOnApply
+            showDiffBeforeApply = [bool]$target.ShowDiffBeforeApply
+            autoScanStoreApps   = [bool]$target.AutoScanStoreApps
+        }
+        $json = ($payload | ConvertTo-Json -Depth 2)
+        [System.IO.File]::WriteAllText($Path, $json, $utf8NoBom)
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+function Reset-TachyonUiPrefs {
+    param([string]$Path = $script:UiPrefsFile)
+    return (Save-TachyonUiPrefs -Prefs (New-DefaultTachyonUiPrefs) -Path $Path)
 }
 
 function Get-BackupItemCount {
@@ -204,7 +500,7 @@ function Set-RegTweak {
         New-Item -Path $Path -Force | Out-Null
     }
     $typedValue = switch ($Type) {
-        "DWord"        { [int]$Value }
+        "DWord"        { ConvertTo-RegDWordInt32 -Value $Value }
         "QWord"        { [long]$Value }
         "String"       { [string]$Value }
         "ExpandString" { [string]$Value }
@@ -265,7 +561,14 @@ function Compare-TachyonValue {
     param($Expected, $Actual, [string]$Type = "")
     if ($null -eq $Expected -and $null -eq $Actual) { return $true }
     if ($null -eq $Expected -or $null -eq $Actual) { return $false }
-    if ($Type -in @("DWord","QWord")) {
+    if ($Type -eq "DWord") {
+        try {
+            $expU = [uint32]([Convert]::ToInt64($Expected) -band 0xFFFFFFFFL)
+            $actU = [uint32]([Convert]::ToInt64($Actual) -band 0xFFFFFFFFL)
+            return ($expU -eq $actU)
+        } catch {}
+    }
+    if ($Type -eq "QWord") {
         try { return ([long]$Expected -eq [long]$Actual) } catch {}
     }
     return ([string]$Expected).Equals([string]$Actual, [System.StringComparison]::OrdinalIgnoreCase)
@@ -330,7 +633,7 @@ function Restore-TachyonBackup {
                         New-Item -Path $entry.Path -Force | Out-Null
                     }
                     $typedVal = switch ($entry.Type) {
-                        "DWord" { [int]$entry.Value }
+                        "DWord" { ConvertTo-RegDWordInt32 -Value $entry.Value }
                         "QWord" { [long]$entry.Value }
                         default { $entry.Value }
                     }
@@ -529,4 +832,36 @@ function Verify-RevertState {
         FailedCount = $failedCount
         Details     = $checks.ToArray()
     }
+}
+
+function Format-TachyonBackupViewerReport {
+    param(
+        [string]$Path = $script:BackupFile,
+        [string]$Label = "Baseline backup_state.json"
+    )
+    if (-not (Test-Path -LiteralPath $Path)) {
+        return "No backup file found at: $Path"
+    }
+    $state   = Load-BackupState -Path $Path
+    $ver     = Verify-RevertState -Path $Path -All
+    $sb      = New-Object System.Text.StringBuilder
+    $verTag  = if ($state.AppVersion) { "v$($state.AppVersion)" } else { "unknown" }
+    $hashTag = if ($state.TweakHash) { $state.TweakHash } else { "n/a" }
+    [void]$sb.AppendLine("$Label  |  App: $verTag  |  Hash: $hashTag")
+    [void]$sb.AppendLine("Tracked: $($ver.TotalChecks)  |  Matching Original: $($ver.PassedCount)  |  Currently Modified: $($ver.FailedCount)")
+    [void]$sb.AppendLine(('-' * 74))
+
+    if ($ver.TotalChecks -eq 0) {
+        [void]$sb.AppendLine("(This backup file contains no saved tweak entries yet.)")
+        return $sb.ToString()
+    }
+
+    # Show modified entries first so users immediately see what differs from defaults
+    $ordered = @($ver.Details | Sort-Object @{ Expression = { if ($_.Passed) { 1 } else { 0 } } }, Kind, Target)
+    foreach ($d in $ordered) {
+        $tag = if ($d.Passed) { "[ORIGINAL]" } else { "[MODIFIED]" }
+        [void]$sb.AppendLine("$tag [$($d.Kind)] $($d.Target)")
+        [void]$sb.AppendLine("    Saved: $($d.Expected)  |  Current: $($d.Actual)")
+    }
+    return $sb.ToString()
 }

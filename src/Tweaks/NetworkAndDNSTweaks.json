@@ -29,6 +29,7 @@
     "title": "Disable Large Send Offload (LSOv2)",
     "description": "Can reduce micro-spikes on some Realtek or budget NICs. Optional on high-end Intel adapters.",
     "badge": "OPTIONAL",
+    "requiresRestart": true,
     "defaultRule": "never",
     "presets": [],
     "actions": [
@@ -41,6 +42,25 @@
         ],
         "value": "0",
         "valueType": "String"
+      }
+    ]
+  },
+  {
+    "id": "NetworkThrottling",
+    "category": "Network",
+    "title": "Disable Network Throttling Index (0xFFFFFFFF)",
+    "description": "Disables MMCSS non-multimedia packet throttling (default 10 packets/ms). Helps only during heavy simultaneous downloads + audio; minimal effect on normal online gaming.",
+    "badge": "OPTIONAL",
+    "requiresRestart": true,
+    "defaultRule": "never",
+    "presets": [],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile",
+        "name": "NetworkThrottlingIndex",
+        "value": 4294967295,
+        "valueType": "DWord"
       }
     ]
   }

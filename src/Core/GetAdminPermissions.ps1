@@ -1,4 +1,3 @@
-#Requires -Version 5.1
 <#
 .SYNOPSIS
     Tachyon Optimizer v3.1 - Administrator Elevation Helper
@@ -10,6 +9,29 @@ function Test-TachyonAdmin {
     $identity  = [Security.Principal.WindowsIdentity]::GetCurrent()
     $principal = New-Object Security.Principal.WindowsPrincipal($identity)
     return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+function Set-TachyonConsoleVisible {
+    param([bool]$Visible)
+    try {
+        if (-not ([System.Management.Automation.PSTypeName]'TachyonWin32Console').Type) {
+            Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class TachyonWin32Console {
+    [DllImport("kernel32.dll")]
+    public static extern IntPtr GetConsoleWindow();
+    [DllImport("user32.dll")]
+    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+}
+"@ -ErrorAction SilentlyContinue | Out-Null
+        }
+        $hwnd = [TachyonWin32Console]::GetConsoleWindow()
+        if ($hwnd -ne [IntPtr]::Zero) {
+            $cmd = if ($Visible) { 5 } else { 0 } # SW_SHOW = 5, SW_HIDE = 0
+            [void][TachyonWin32Console]::ShowWindow($hwnd, $cmd)
+        }
+    } catch {}
 }
 
 function Assert-TachyonAdmin {
@@ -27,7 +49,7 @@ function Assert-TachyonAdmin {
     $psi.FileName = "powershell.exe"
     $psi.Verb = "RunAs"
 
-    if (-not [string]::IsNullOrWhiteSpace($ScriptPath) -and (Test-Path -LiteralPath $ScriptPath)) {
+    if (-not [string]::IsNullOrWhiteSpace($ScriptPath) -and (Test-Path -LiteralPath $ScriptPath) -and ($ScriptPath -notmatch '["\r\n]')) {
         $argsList = "-NoProfile -ExecutionPolicy Bypass -File `"$ScriptPath`""
         if ($NoSplash) {
             $argsList += " -NoSplash"

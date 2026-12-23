@@ -6,21 +6,82 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   validate:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Build bundled dist/TachyonOptimizer.ps1 & validate AST syntax
-        shell: powershell
-        run: .\build.ps1
-
-      - name: Run Pester tests (syntax, JSON schema, safety rules, PII anonymizer)
+      - name: Build bundled dist/TachyonOptimizer.ps1 & generate SHA-256
+        id: build
         shell: powershell
         run: |
-          $res = Invoke-Pester -Script .\tests\Tachyon.Tests.ps1 -PassThru
+          .\build.ps1
+          $hash = ((Get-Content -LiteralPath .\dist\TachyonOptimizer.ps1.sha256 -Raw) -split '\s+')[0].Trim()
+          $count = (Get-ChildItem -LiteralPath .\src\Tweaks -Filter "*.json" -File | ForEach-Object {
+            Get-Content -LiteralPath $_.FullName -Raw | ConvertFrom-Json
+          }).Count
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "sha256=$hash"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "tweak_count=$count"
+
+      - name: Run Pester tests (syntax, JSON schema, safety rules, PII anonymizer)
+        id: test
+        shell: powershell
+        run: |
+          $res = Invoke-Pester -Script .\tests\ValidateAllTweaksAndScripts.Tests.ps1 -PassThru
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "passed=$($res.PassedCount)"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "failed=$($res.FailedCount)"
           if ($res.FailedCount -gt 0) {
             throw "Pester tests failed: $($res.FailedCount) failure(s)."
           }
+
+      - name: Generate build summary
+        if: always()
+        shell: powershell
+        run: |
+          $changed = ""
+          if ($env:GITHUB_EVENT_NAME -eq "pull_request") {
+            $files = git diff --name-only origin/${{ github.base_ref }}...HEAD 2>$null | Where-Object { $_ -like "src/Tweaks/*.json" }
+            if ($files) {
+              $changed = "- **Modified Tweak Files:** " + (($files | ForEach-Object { '`' + $_ + '`' }) -join ", ")
+            } else {
+              $changed = "- **Modified Tweak Files:** None"
+            }
+          }
+          $summary = @(
+            "### Tachyon Optimizer CI Summary"
+            "- **Tweaks Validated:** ${{ steps.build.outputs.tweak_count }}"
+            "- **Pester Results:** ${{ steps.test.outputs.passed }} passed, ${{ steps.test.outputs.failed }} failed"
+            "- **SHA-256 (``dist/TachyonOptimizer.ps1``):** ``${{ steps.build.outputs.sha256 }}``"
+            $changed
+          ) | Where-Object { $_ -ne "" }
+          $md = $summary -join "`n"
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $md
+          [System.IO.File]::WriteAllText("$env:RUNNER_TEMP\ci_summary.md", $md, (New-Object System.Text.UTF8Encoding($false)))
+
+      - name: Post or update PR summary comment
+        if: github.event_name == 'pull_request' && always()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const bodyPath = process.env.RUNNER_TEMP + '/ci_summary.md';
+            const body = fs.readFileSync(bodyPath, 'utf8');
+            const marker = '<!-- tachyon-ci-summary -->';
+            const fullBody = `${marker}\n${body}`;
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const { data: comments } = await github.rest.issues.listComments({ owner, repo, issue_number });
+            const existing = comments.find(c => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body: fullBody });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body: fullBody });
+            }

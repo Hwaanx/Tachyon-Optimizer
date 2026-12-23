@@ -303,5 +303,45 @@
         "valueType": "DWord"
       }
     ]
+  },
+  {
+    "id": "TelemetryServices",
+    "category": "Privacy",
+    "title": "Disable Telemetry Services (DiagTrack & WAP Push)",
+    "description": "Disables DiagTrack (Connected User Experiences) and dmwappushservice (MDM push). Note: Breaks Windows Insider Program, Feedback Hub, and corporate Intune/MDM. May re-enable after major feature updates.",
+    "badge": "OPTIONAL",
+    "requiresRestart": true,
+    "defaultRule": "never",
+    "presets": [],
+    "actions": [
+      {
+        "type": "service",
+        "name": "DiagTrack",
+        "startType": 4
+      },
+      {
+        "type": "service",
+        "name": "dmwappushservice",
+        "startType": 4
+      }
+    ]
+  },
+  {
+    "id": "ClipboardSync",
+    "category": "Privacy",
+    "title": "Disable Clipboard Cloud Sync",
+    "description": "Stops copied text from syncing to Microsoft servers across devices while keeping local Win+V clipboard history working.",
+    "badge": "SAFE",
+    "defaultRule": "always",
+    "presets": ["gaming", "minimal"],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+        "name": "AllowCrossDeviceClipboard",
+        "value": 0,
+        "valueType": "DWord"
+      }
+    ]
   }
 ]

@@ -1,4 +1,3 @@
-#Requires -Version 5.1
 <#
 .SYNOPSIS
     Tachyon Optimizer v3.1 - Declarative Tweak Engine
@@ -14,9 +13,9 @@ function Get-TachyonTweaksFromDirectory {
     if (-not (Test-Path -LiteralPath $TweaksDir)) {
         return @()
     }
-    $order = @("performance.json", "privacy.json", "ui.json", "network.json")
+    $order = @("PerformanceTweaks.json", "PrivacyTweaks.json", "UIAndExplorerTweaks.json", "NetworkAndDNSTweaks.json")
     $files = Get-ChildItem -LiteralPath $TweaksDir -Filter "*.json" -File | Sort-Object {
-        $idx = $order.IndexOf($_.Name.ToLowerInvariant())
+        $idx = $order.IndexOf($_.Name)
         if ($idx -ge 0) { $idx } else { 99 }
     }, Name
 
@@ -399,20 +398,172 @@ function Get-TweakStatusBadge {
     $state = Test-TweakState -Tweak $Tweak
 
     if (-not $elig.Eligible) {
-        return @{ Text = "SKIP: $($elig.Reason)"; Bg = "#2A1F18"; Fg = "#FBBF24" }
+        return @{ Text = "SKIP: $($elig.Reason)"; Bg = "#2A2012"; Fg = "#FBBF24" }
     }
     if ($state.IsApplied) {
-        return @{ Text = "APPLIED"; Bg = "#112A22"; Fg = "#22C55E" }
+        return @{ Text = "APPLIED"; Bg = "#0E2920"; Fg = "#34D399" }
     }
     if ($Tweak.defaultRule -is [string] -and $Tweak.defaultRule -eq "notLaptop" -and $Profile.IsLaptop) {
-        return @{ Text = "SKIP: LAPTOP"; Bg = "#2D1C22"; Fg = "#F87171" }
+        return @{ Text = "SKIP: LAPTOP"; Bg = "#2B141C"; Fg = "#FB7185" }
     }
     if ($Tweak.defaultRule -is [string] -and $Tweak.defaultRule -eq "ssdAndHighRam" -and (-not $Profile.IsSSD -or $Profile.IsLowRam)) {
-        return @{ Text = "SKIP: HDD/LOW RAM"; Bg = "#2D1C22"; Fg = "#F87171" }
+        return @{ Text = "SKIP: HDD/LOW RAM"; Bg = "#2B141C"; Fg = "#FB7185" }
     }
-    if ($elig.Default) {
-        return @{ Text = "DEFAULT"; Bg = "#132638"; Fg = "#38BDF8" }
+
+    # Dynamic hardware-specific tag labels
+    $label = if ($Tweak.badge) { ([string]$Tweak.badge).ToUpperInvariant() } else { "OPTIONAL" }
+    if ($Tweak.id -eq "HAGS" -and $Profile.GPUVendor -ne "Unknown") {
+        $label = "GPU: $($Profile.GPUVendor.ToUpperInvariant())"
+    } elseif ($Tweak.id -eq "SysMain" -and $Profile.IsSSD -and -not $Profile.IsLowRam) {
+        $label = "SSD + >8GB"
     }
-    $fallback = if ($Tweak.badge) { [string]$Tweak.badge } else { "OPTIONAL" }
-    return @{ Text = $fallback; Bg = "#1B2336"; Fg = "#A78BFA" }
+
+    # Distinct, consistent badge palette (never hides real tags behind generic "DEFAULT")
+    switch -Wildcard ($label) {
+        "ADVANCED"      { return @{ Text = $label; Bg = "#2B141C"; Fg = "#FB7185" } }
+        "OPTIONAL"      { return @{ Text = $label; Bg = "#181F2E"; Fg = "#94A3B8" } }
+        "SAFE"          { return @{ Text = $label; Bg = "#0F2622"; Fg = "#34D399" } }
+        "NO DISCONNECT" { return @{ Text = $label; Bg = "#0F2622"; Fg = "#34D399" } }
+        "HIGH IMPACT"   { return @{ Text = $label; Bg = "#231936"; Fg = "#C084FC" } }
+        "GAMING"        { return @{ Text = $label; Bg = "#281523"; Fg = "#FB7185" } }
+        default         {
+            if ($elig.Default) {
+                return @{ Text = $label; Bg = "#11223E"; Fg = "#60A5FA" }
+            }
+            return @{ Text = $label; Bg = "#181F2E"; Fg = "#94A3B8" }
+        }
+    }
+}
+
+function Get-TweakActionSummaries {
+    param([Parameter(Mandatory = $true)] $Tweak)
+    $lines = New-Object System.Collections.ArrayList
+    foreach ($a in @($Tweak.actions)) {
+        switch ([string]$a.type) {
+            "registry" {
+                $vt = if ($a.valueType) { [string]$a.valueType } else { "DWord" }
+                [void]$lines.Add("REG [$vt] $($a.path)\$($a.name) = $($a.value)")
+            }
+            "registry_class_enum" {
+                $names = (@($a.names) -join ", ")
+                [void]$lines.Add("NIC CLASS $($a.path) -> [$names] = $($a.value)")
+            }
+            "service" {
+                $label = switch ([int]$a.startType) { 2 { "Auto (2)" } 3 { "Manual (3)" } 4 { "Disabled (4)" } default { "$($a.startType)" } }
+                [void]$lines.Add("SERVICE $($a.name) Start = $label")
+            }
+            "powercfg" {
+                if ($a.operation -eq "set_ultimate_plan") {
+                    [void]$lines.Add("POWERCFG Activate plan matching '$($a.matchPattern)'")
+                } else {
+                    [void]$lines.Add("POWERCFG /hibernate $($a.value)")
+                }
+            }
+            "fsutil" {
+                [void]$lines.Add("FSUTIL behavior set $($a.setting) $($a.value)")
+            }
+            "bcdedit_delete" {
+                [void]$lines.Add("BCDEDIT /deletevalue $($a.element)")
+            }
+            "bcdedit_set" {
+                [void]$lines.Add("BCDEDIT /set $($a.element) $($a.value)")
+            }
+        }
+    }
+    return $lines.ToArray()
+}
+
+function Get-TweakBackupTargets {
+    param([Parameter(Mandatory = $true)] $Tweak)
+    $regKeys = New-Object System.Collections.ArrayList
+    $svcs    = New-Object System.Collections.ArrayList
+    $fsutils = New-Object System.Collections.ArrayList
+    $bcds    = New-Object System.Collections.ArrayList
+    $incPlan = $false
+    $incHib  = $false
+
+    foreach ($a in @($Tweak.actions)) {
+        switch ([string]$a.type) {
+            "registry" {
+                [void]$regKeys.Add("$($a.path)||$($a.name)")
+            }
+            "registry_class_enum" {
+                $targets = Get-MatchingClassSubkeys -ClassPath ([string]$a.path) -PropertyNames @($a.names)
+                foreach ($t in $targets) {
+                    [void]$regKeys.Add("$($t.Path)||$($t.Name)")
+                }
+            }
+            "service"        { [void]$svcs.Add([string]$a.name) }
+            "fsutil"         { [void]$fsutils.Add([string]$a.setting) }
+            "bcdedit_delete" { [void]$bcds.Add([string]$a.element) }
+            "bcdedit_set"    { [void]$bcds.Add([string]$a.element) }
+            "powercfg" {
+                if ($a.operation -eq "set_ultimate_plan") { $incPlan = $true }
+                elseif ($a.operation -eq "hibernate")     { $incHib  = $true }
+            }
+        }
+    }
+
+    return [PSCustomObject]@{
+        RegistryKeys     = $regKeys.ToArray()
+        Services         = $svcs.ToArray()
+        FsutilSettings   = $fsutils.ToArray()
+        BcdeditElements  = $bcds.ToArray()
+        IncludePowerPlan = $incPlan
+        IncludeHibernate = $incHib
+    }
+}
+
+function Test-TweakHasBackup {
+    param(
+        [Parameter(Mandatory = $true)] $Tweak,
+        [string]$BackupPath = $script:BackupFile
+    )
+    try {
+        if (-not (Test-Path -LiteralPath $BackupPath -ErrorAction Stop)) { return $false }
+    } catch {
+        return $false
+    }
+    $state = Load-BackupState -Path $BackupPath
+    $targets = Get-TweakBackupTargets -Tweak $Tweak
+
+    foreach ($k in $targets.RegistryKeys)    { if ($state.Registry.ContainsKey($k)) { return $true } }
+    foreach ($s in $targets.Services)        { if ($state.Services.ContainsKey($s)) { return $true } }
+    foreach ($f in $targets.FsutilSettings)  { if ($state.Fsutil.ContainsKey($f))   { return $true } }
+    foreach ($b in $targets.BcdeditElements) { if ($state.Bcdedit.ContainsKey($b))  { return $true } }
+    if ($targets.IncludePowerPlan -and $state.PowerPlanGuid) { return $true }
+    if ($targets.IncludeHibernate -and $null -ne $state.Hibernate) { return $true }
+    return $false
+}
+
+function Restore-SingleTweak {
+    param(
+        [Parameter(Mandatory = $true)] $Tweak,
+        [string]$BackupPath = $script:BackupFile
+    )
+    $targets = Get-TweakBackupTargets -Tweak $Tweak
+    $rev = Restore-TachyonBackup -Path $BackupPath `
+        -RegistryKeys $targets.RegistryKeys `
+        -Services $targets.Services `
+        -FsutilSettings $targets.FsutilSettings `
+        -BcdeditElements $targets.BcdeditElements `
+        -IncludePowerPlan:$targets.IncludePowerPlan `
+        -IncludeHibernate:$targets.IncludeHibernate
+
+    $ver = Verify-RevertState -Path $BackupPath `
+        -RegistryKeys $targets.RegistryKeys `
+        -Services $targets.Services `
+        -FsutilSettings $targets.FsutilSettings `
+        -BcdeditElements $targets.BcdeditElements `
+        -IncludePowerPlan:$targets.IncludePowerPlan `
+        -IncludeHibernate:$targets.IncludeHibernate
+
+    return [PSCustomObject]@{
+        TweakId       = [string]$Tweak.id
+        RevertedCount = $rev.RevertedCount
+        AllPassed     = $ver.AllPassed
+        PassedCount   = $ver.PassedCount
+        TotalChecks   = $ver.TotalChecks
+        Errors        = $rev.Errors
+    }
 }

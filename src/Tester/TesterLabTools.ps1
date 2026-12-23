@@ -1,4 +1,3 @@
-﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
     Tachyon Optimizer v3.1 - Built-In Tester Lab Module
@@ -254,12 +253,13 @@ function New-TachyonTestReport {
         if ($parent -and -not (Test-Path -LiteralPath $parent)) {
             New-Item -ItemType Directory -Path $parent -Force | Out-Null
         }
-        Set-Content -LiteralPath $OutputJsonPath -Value $json -Encoding UTF8
+        $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+        [System.IO.File]::WriteAllText($OutputJsonPath, $json, $utf8NoBom)
     }
 
     # Build Discord / GitHub-ready Markdown summary
     $sb = New-Object System.Text.StringBuilder
-    [void]$sb.AppendLine("### Tachyon Optimizer v$Version — Anonymized Tester Report")
+    [void]$sb.AppendLine("### Tachyon Optimizer v$Version - Anonymized Tester Report")
     [void]$sb.AppendLine("- **Timestamp:** ``$timestamp``")
     [void]$sb.AppendLine("- **OS:** $($Profile.OSName) (Build $($Profile.OSBuild)) | **Chassis:** $($Profile.Chassis)")
     [void]$sb.AppendLine("- **CPU:** $anonCpu ($($Profile.CPUCores) cores)")
@@ -313,6 +313,8 @@ function New-TachyonSandboxConfig {
         "$sandboxTarget\dist\TachyonOptimizer.ps1"
     }
 
+    $escapedCmdPath = [System.Security.SecurityElement]::Escape($scriptCandidate)
+
     $wsb = @"
 <Configuration>
   <VGpu>Enable</VGpu>
@@ -324,7 +326,7 @@ function New-TachyonSandboxConfig {
     </MappedFolder>
   </MappedFolders>
   <LogonCommand>
-    <Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$scriptCandidate" -NoSplash</Command>
+    <Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$escapedCmdPath" -NoSplash</Command>
   </LogonCommand>
 </Configuration>
 "@
@@ -333,6 +335,7 @@ function New-TachyonSandboxConfig {
     if ($parent -and -not (Test-Path -LiteralPath $parent)) {
         New-Item -ItemType Directory -Path $parent -Force | Out-Null
     }
-    Set-Content -LiteralPath $OutputPath -Value $wsb -Encoding UTF8
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [System.IO.File]::WriteAllText($OutputPath, $wsb, $utf8NoBom)
     return $OutputPath
 }

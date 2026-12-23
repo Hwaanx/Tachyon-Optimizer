@@ -143,5 +143,70 @@
         "valueType": "DWord"
       }
     ]
+  },
+  {
+    "id": "MouseAccel",
+    "category": "UI",
+    "title": "Disable Mouse Acceleration (Raw 1:1 Pointer)",
+    "description": "Turns off Windows Enhance Pointer Precision for consistent 1:1 cursor movement. Recommended for competitive FPS players.",
+    "badge": "GAMING",
+    "defaultRule": "never",
+    "presets": [],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKCU:\\Control Panel\\Mouse",
+        "name": "MouseSpeed",
+        "value": "0",
+        "valueType": "String"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\Control Panel\\Mouse",
+        "name": "MouseThreshold1",
+        "value": "0",
+        "valueType": "String"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\Control Panel\\Mouse",
+        "name": "MouseThreshold2",
+        "value": "0",
+        "valueType": "String"
+      }
+    ]
+  },
+  {
+    "id": "WidgetsCopilot",
+    "category": "UI",
+    "title": "Disable Windows Widgets & Copilot",
+    "description": "Disables the taskbar News/Widgets feed (saves 100-300 MB WebView2 RAM) and Copilot policy.",
+    "badge": "OPTIONAL",
+    "requiresRestart": true,
+    "defaultRule": "never",
+    "presets": [],
+    "actions": [
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Dsh",
+        "name": "AllowNewsAndInterests",
+        "value": 0,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKCU:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsCopilot",
+        "name": "TurnOffWindowsCopilot",
+        "value": 1,
+        "valueType": "DWord"
+      },
+      {
+        "type": "registry",
+        "path": "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsCopilot",
+        "name": "TurnOffWindowsCopilot",
+        "value": 1,
+        "valueType": "DWord"
+      }
+    ]
   }
 ]

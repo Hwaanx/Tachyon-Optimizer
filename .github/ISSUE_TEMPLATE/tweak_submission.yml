@@ -58,7 +58,7 @@ body:
     attributes:
       label: Safety Checklist
       options:
-        - label: Uses only declarative actions supported by Backup.ps1 (registry, registry_class_enum, service, powercfg, fsutil, bcdedit_delete, bcdedit_set).
+        - label: Uses only declarative actions supported by BackupAndRevertManager.ps1 (registry, registry_class_enum, service, powercfg, fsutil, bcdedit_delete, bcdedit_set).
           required: true
         - label: Does NOT enable AutoEndTasks, DefaultTTL=128, or forced useplatformtick/disabledynamictick.
           required: true

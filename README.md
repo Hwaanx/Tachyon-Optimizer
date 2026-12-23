@@ -20,11 +20,21 @@ $env:TACHYON_NOSPLASH='1'; irm https://raw.githubusercontent.com/Hwaanx/Tachyon-
 
 ---
 
-## Smart Presets
+## Key Features
 
-- **Adaptive Auto-Profile** — Automatically checks only safe tweaks matched to your detected Desktop/Laptop chassis, `C:` drive type (NVMe/SSD/HDD), RAM size, and GPU vendor.
-- **Competitive Gaming** — Enables GameDVR off, HAGS, Instant Menus, Accessibility popup suppression, privacy cleanup, and adapter power-saving off while still protecting laptops and HDD/low-RAM systems.
-- **Minimal / Safe** — Lightest touch: System Responsiveness, GameDVR off, Telemetry, Bing Web Search off, Delivery Optimization P2P off, Driver overwrite block, Instant Menus, and Accessibility keys.
+- **Real-State Delta Toggles:** Launch toggles reflect your PC's **actual current state** (`APPLIED` = ON), starting at **`0 pending`**. Changing a toggle ON queues an apply; switching an already-applied tweak OFF queues a revert from `backup_state.json`.
+- **Configurable Hold-to-Apply:** Bottom dock button uses a live **3s Hold-to-Apply** fill bar (adjustable to `1.5s` or `Instant` in **Settings**) with a pre-apply diff preview modal.
+- **Smart Presets & Shareable JSON Profiles:**
+  - **Adaptive Auto-Profile** — Selects safe tweaks matched to your detected Desktop/Laptop chassis, `C:` drive type (NVMe/SSD/HDD), RAM size, and GPU vendor.
+  - **Competitive Gaming** — GameDVR off, HAGS, Instant Menus, Accessibility suppression, privacy cleanup, and adapter power-saving off while respecting laptop/HDD rules.
+  - **Minimal / Safe** — Lightest touch essentials only.
+  - Import/export your own custom `.json` toggle profiles.
+- **Merged Expandable `Apps & Debloat`:** Scans Microsoft Store / preinstalled Appx packages asynchronously (Win32 desktop programs excluded). Expand any group to toggle individual apps with friendly names, descriptions, and real installed counts.
+- **Startup Apps Manager:** Non-destructive HKCU/HKLM `StartupApproved\Run` toggles synced with Windows Task Manager, plus live search and **Open File Location**.
+- **3-Choice Restore Point Prompt:** Top-bar **Restore Point** asks whether to create a restore point asynchronously in the background, open the Restore Point Manager (`rstrui.exe` + list), or cancel.
+- **Backup Vault, Snapshots & Viewer:** Automatic baseline `backup_state.json`, named/auto snapshots with restore picker, and a read-only **Backup Viewer** comparing saved original values against live system state.
+- **Optimizer Settings Tab:** Persistent preferences in `%ProgramData%\TachyonOptimizer\ui_prefs.json` (Skip Splash, Hide PS Console, Auto-Update Check, Auto-Scan Store Apps, Hold-to-Apply duration, Diff Preview toggle, Auto-Snapshot before Apply, log/snapshot cleanup, and Reset Settings).
+- **In-App Console Log & Integrity:** Captures logs inside the app with background PowerShell hidden by default, plus SHA-256 verification (`dist/TachyonOptimizer.ps1.sha256`).
 
 ---
 
@@ -55,16 +65,30 @@ Community testers can safely verify tweaks on any hardware rig:
 ```text
 Tachyon-Optimizer/
 ├── src/
-│   ├── Core/              # Admin check, Backup/Revert/Verify, HardwareProfile, TweakEngine
-│   ├── Tweaks/            # Declarative JSON tweaks (performance, privacy, ui, network)
-│   ├── UI/                # Warp SplashScreen + Dark Tachyon MainWindow (WPF)
-│   └── Tester/            # Dry-Run, Round-Trip Test, Anonymizer, .wsb generator
-├── tests/                 # Pester test suite (syntax, schema, safety, PII)
-├── dist/                  # Self-contained bundle built by build.ps1
-├── .github/               # CI gatekeeper + tweak/tester issue templates
-├── build.ps1              # Bundles src/ + JSON into dist/TachyonOptimizer.ps1
-├── CONTRIBUTING.md        # Guide to adding tweaks in JSON without touching UI code
-└── LICENSE                # MIT License
+│   ├── Core/
+│   │   ├── GetAdminPermissions.ps1      # Admin elevation & hidden console helper
+│   │   ├── DetectSystemHardware.ps1     # OS, Desktop/Laptop, CPU, GPU, RAM, C: drive
+│   │   ├── BackupAndRevertManager.ps1   # JSON backup, snapshots, revert & verify
+│   │   ├── RunAndVerifyTweaks.ps1       # Declarative tweak runner & status badges
+│   │   └── SystemToolsAndApps.ps1       # DNS, Startup, Debloat, Inspector, Profiles, Updates
+│   ├── Tweaks/
+│   │   ├── PerformanceTweaks.json
+│   │   ├── PrivacyTweaks.json
+│   │   ├── UIAndExplorerTweaks.json
+│   │   └── NetworkAndDNSTweaks.json
+│   ├── UI/
+│   │   ├── StartupSplashAnimation.ps1   # Seamless logo explosion & loading bar overlay
+│   │   └── MainAppWindow.ps1            # Dark Option A WPF interface & Console Log
+│   └── Tester/
+│       └── TesterLabTools.ps1           # Dry-Run, Round-Trip Test, Anonymizer, .wsb
+├── tests/
+│   └── ValidateAllTweaksAndScripts.Tests.ps1
+├── dist/                                # Self-contained bundle + .sha256 checksum
+├── .github/                             # CI PR summary + issue templates
+├── build.ps1                            # Bundles src/ + JSON + SHA-256
+├── release.ps1                          # One-click release check & tag commands
+├── CONTRIBUTING.md
+└── LICENSE
 ```
 
 ---
@@ -73,7 +97,7 @@ Tachyon-Optimizer/
 
 ```powershell
 .\build.ps1
-Invoke-Pester -Script .\tests\Tachyon.Tests.ps1
+Invoke-Pester -Script .\tests\ValidateAllTweaksAndScripts.Tests.ps1
 ```
 
 ## Contact & License
